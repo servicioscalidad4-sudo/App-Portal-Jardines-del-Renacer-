@@ -1,7 +1,7 @@
 {
   "name": "Portal Jardines del Renacer",
   "short_name": "Portal JR",
-  "description": "Oficina virtual: Cafetería, Ss diarios, Cenizas, Calidad y chat interno.",
+  "description": "Oficina virtual: Cafetería, Ss diarios, Cenizas, Calidad, Auditoría de Obras y chat interno.",
   "lang": "es-CO",
   "id": "./index.html",
   "start_url": "./index.html?source=pwa",
