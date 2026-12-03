@@ -1,142 +1,571 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" translate="no">
 <head>
-<!-- Guardia del portal: sin sesión o sin acceso a "auditoria" devuelve al portal.
-     Ruta: Auditoria/ está en la raíz del repo, igual que portal-guard.js -->
-<script src="../portal-guard.js" data-app="auditoria"></script>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Auditoría de Obras · Jardines del Renacer</title>
-<link rel="icon" href="../logo-jr.png">
-<style>
-/* Mismos colores corporativos del portal */
-:root{--bg:#e9edf5;--card:#fff;--ink:#1c2340;--mut:#6b7392;--pri:#3b3fa0;--acc:#4a00ff;--line:#dde2ee;--bad:#c0392b}
-@media(prefers-color-scheme:dark){:root{--bg:#141829;--card:#1d2238;--ink:#e8ebf7;--mut:#98a0c0;--pri:#7c82ee;--line:#2e3555}}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{font:14px system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-html,body{height:100dvh}
-#frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
-.cover{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);text-align:center;padding:24px;transition:opacity .35s}
-.cover.off{opacity:0;pointer-events:none}
-.cover img{width:72px;height:72px;border-radius:18px;background:#fff;padding:5px;box-shadow:0 6px 18px rgba(74,0,255,.18)}
-.spin{width:38px;height:38px;border:4px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:g .8s linear infinite}
-@keyframes g{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
-.cover h2{margin:0;font-size:18px}.cover p{margin:0;color:var(--mut);max-width:420px}
-.btn{display:inline-block;background:var(--acc);color:#fff;border-radius:10px;padding:10px 18px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font:inherit;font-weight:600}
-.btn:hover{background:#3b00cc}.btn:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
-.err h2{color:var(--bad)}
-.cover .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.btn.o{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.hide{display:none!important}
-</style>
-</head>
-<body>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="google" content="notranslate">
+  <title><?= appNombre ?></title>
+  <?!= include('CSS') ?>
+  <style id="ajusteVisual">
+    /* Ajuste visual: se carga DESPUÉS del CSS base. Centra y adapta a PC, tablet y celular. */
+    html, body { max-width: 100%; overflow-x: hidden; }
+    .app { width: 100%; }
+    .main { min-width: 0; flex: 1 1 auto; }
+    .contenido {
+      width: 100%; max-width: 1800px !important; margin: 0 auto !important; box-sizing: border-box;
+      padding-left: clamp(12px, 2.2vw, 32px) !important; padding-right: clamp(12px, 2.2vw, 32px) !important;
+    }
+    .contenido > * { max-width: none !important; min-width: 0; }
+    .contenido img, .contenido canvas, .contenido svg { max-width: 100%; }
+    .contenido input, .contenido select, .contenido textarea { max-width: 100%; box-sizing: border-box; }
+    .modal-box { box-sizing: border-box; max-height: calc(100vh - 24px); overflow: auto; }
+    .toasts { max-width: calc(100vw - 24px); }
+    .brand-mark.tiene-logo { background: #fff; padding: 3px; box-sizing: border-box; width: 46px; height: 46px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
+    .brand-mark.tiene-logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 
-<div class="cover" id="cover">
-  <img src="../logo-jr.png" alt="Jardines del Renacer">
-  <div class="spin" id="spin"></div>
-  <h2 id="t">Abriendo Auditoría de Obras</h2>
-  <p id="m">Conectando con el sistema…</p>
-  <a class="btn hide" id="full" target="_top">Abrir aplicación</a>
-  <a class="btn hide" id="alt" target="_blank" rel="noopener">Abrir en una pestaña nueva</a>
-  <button class="btn hide" id="retry" type="button">Reintentar</button>
-</div>
 
-<iframe id="frame" title="Auditoría de Obras" allow="accelerometer; autoplay; camera; clipboard-read; clipboard-write; encrypted-media; fullscreen; geolocation; gyroscope; magnetometer; microphone; midi; payment; screen-wake-lock; usb"></iframe>
+    /* ===== Estilo del Portal Jardines del Renacer (mismos colores y menú) ===== */
+    :root { --azul:#3b3fa0; --azul2:#2f3380; --fondo:#e9edf5; --panel:#f4f6fb; --linea:#dde2ee; --texto:#1c2340; --suave:#6b7392; --ok:#1f9d6b; --critico:#c0392b; --r:8px; }
+    html, body { background: var(--fondo); font-family: system-ui, "Segoe UI", Roboto, sans-serif; color: var(--texto); }
+    .main, .contenido { background: var(--fondo); }
+    .sidebar { background:#fff !important; color:var(--texto) !important; border-right:1px solid var(--linea); }
+    .brand { border-bottom:1px solid var(--linea) !important; }
+    .brand-txt { color:var(--texto); }
+    .nav-item { color:var(--texto) !important; width:calc(100% - 16px) !important; margin:2px 8px; padding:9px 12px !important; border-radius:8px; }
+    .nav-item:hover { background:var(--fondo) !important; color:var(--texto) !important; }
+    .nav-item.activo { background:rgba(59,63,160,.16) !important; color:var(--azul) !important; font-weight:700; }
+    .nav-sep { color:var(--suave) !important; text-transform:uppercase; font-size:11px !important; letter-spacing:.06em; font-weight:700; }
+    .nav-pie { border-top:1px solid var(--linea) !important; background:#fff !important; }
+    .btn-salir { background:#c0392b !important; border-color:#c0392b !important; color:#fff !important; font-weight:700; }
+    .btn-salir[data-listo] { background:#962d22 !important; border-color:#962d22 !important; }
+    .topbar { background:#fff; border-bottom:1px solid var(--linea); }
+    .btn { background:var(--azul); border-color:var(--azul); border-radius:8px; font-weight:600; }
+    .btn:hover { background:#4a00ff; border-color:#4a00ff; }
+    .btn.sec, .btn.sec:hover { background:transparent; color:var(--texto); border:1px solid var(--linea); }
+    .btn.sec:hover { background:var(--fondo); }
+    /* Dentro del portal: el portal ya muestra logo, título y usuario */
+    html.en-portal .brand { display:none; }
+    html.en-portal .top-title { visibility:hidden; }
+    html.en-portal .sidebar { height:100vh; }
 
-<script>
-/* ===== CONFIGURACIÓN ===== */
-/* URL /exec de la implementación de Apps Script de Auditoría de Obras (Code.gs + Index.html).
-   Implementar > Administrar implementaciones > copiar la "URL de la aplicación web". */
-const AUDITORIA_URL = 'https://script.google.com/a/macros/jardinesdelrenacer.co/s/AKfycbyxE04vNa-Wx1LXEVV3PxR89bE8qmTIytyCzlWEDHeWaKUW9Vrgu2AwViqjf1hdvYT-sw/exec';
-/* ========================= */
+    /* Enlaces a los módulos complementarios (Inventario de bodega y Seguridad social) */
+    .nav-mod[hidden] { display: none !important; }
 
-(function(){
-  const $ = id => document.getElementById(id);
-  const MOVIL = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (window.matchMedia && matchMedia('(max-width:760px)').matches);
-  /* ?top=1 -> abierta SOLA (sin marco del portal): va directo a la app a pantalla completa
-     (necesario en móvil, donde Google bloquea las cookies de terceros dentro de un iframe). */
-  const MODO_TOP = /[?&]top=1/.test(location.search) && window.top === window;
-  const ok = /^https:\/\/script\.google\.com\/(?:a\/)?macros\/(?:[\w.-]+\/)?s\/[\w-]+\/exec/.test(AUDITORIA_URL);
+    /* Botón Cerrar sesión (al final del menú) */
+    .nav-pie { padding: 10px 12px 14px; border-top: 1px solid rgba(255,255,255,.14); }
+    .btn-salir { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 12px; background: transparent; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; color: #fff; font: inherit; cursor: pointer; box-sizing: border-box; }
+    .btn-salir:hover { background: rgba(255,255,255,.1); }
+    .btn-salir[data-listo] { background: #b3261e; border-color: #b3261e; }
+    @media (min-width: 1101px) {
+      .sidebar { display: flex; flex-direction: column; overflow-y: auto; }
+      .sidebar nav { flex: 0 0 auto; }
+      .nav-pie { margin-top: auto; position: sticky; bottom: 0; background: inherit; }
+    }
 
-  function avisarPortal(){ try { if(window.parent !== window) window.parent.postMessage({ type: 'jr-listo', app: 'auditoria' }, '*'); } catch(e){} }
+    /* Tablet */
+    @media (max-width: 1024px) {
+      .contenido table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .modal-box { width: min(760px, calc(100vw - 24px)) !important; max-width: none !important; }
+    }
+    /* Celular */
+    @media (max-width: 600px) {
+      .topbar { flex-wrap: wrap; gap: 6px; }
+      .top-title { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      .top-user { font-size: 11px; min-width: 0; text-align: right; }
+      .contenido button { white-space: normal; }
+      .modal-acc { flex-wrap: wrap; }
+    }
+  </style>
+  <script>try { if (window.parent !== window) document.documentElement.className += ' en-portal'; } catch (e) { document.documentElement.className += ' en-portal'; }</script>
+  <script>window.APP_LOGO = '<?= logo ?>';</script>
+  <script>
+/**
+ * CacheCliente — caché en el navegador para las llamadas google.script.run.api(...)
+ * - Al pasar de Dashboard a Obras, Gastos, etc. NO vuelve a pedir lo que ya cargó (vigencia 6 h).
+ * - Cualquier acción que guarda/anula/valida/etc. limpia la caché para no mostrar datos viejos.
+ * - Las llamadas simultáneas idénticas se unifican en una sola petición al servidor.
+ * - Si un dato tiene más de 60 s, se sirve al instante y se refresca en segundo plano
+ *   (sin volver a pintar), de modo que la siguiente visita ya trae lo último.
+ * - Para forzar datos nuevos: enviar {refrescar: true} en el payload, o window.apiCacheClear().
+ * Debe incluirse ANTES de los demás scripts de la aplicación.
+ */
+(function () {
+  'use strict';
+  if (window.__apiCacheInstalado) return;
+  if (!window.google || !google.script || !google.script.run) return;
 
-  /* Puente portal -> app: Apps Script anida otro iframe dentro del marco,
-     así que los mensajes del portal se reenvían a todos los niveles. */
-  window.addEventListener('message', e => {
-    const d = e.data;
-    if(!d || d.app !== 'auditoria' || (d.type !== 'jr-goto' && d.type !== 'jr-menu')) return;
-    if(window.parent === window || e.source !== window.parent) return;
-    const fr = $('frame');
-    const w = fr && fr.contentWindow;
-    if(!w) return;
-    try { w.postMessage(d, '*'); } catch(_){}
-    try { for(let i = 0; i < w.length; i++) w[i].postMessage(d, '*'); } catch(_){}
-  });
+  var TTL_MS = 6 * 60 * 60 * 1000;
+  var REFRESCO_BG_MS = 60 * 1000;
 
-  function error(titulo, texto, reintentar){
-    avisarPortal();
-    $('cover').classList.remove('off', 'hide');
-    $('cover').classList.add('err'); $('spin').classList.add('hide');
-    $('t').textContent = titulo; $('m').textContent = texto;
-    if(reintentar){ $('retry').classList.remove('hide'); $('retry').onclick = () => location.reload(); }
+  var LECTURAS = {
+    'sistema.estado': 1, 'dashboard.indicadores': 1, 'catalogos.obtener': 1, 'config.listar': 1, 'usuarios.listar': 1,
+    'obras.listar': 1, 'evidencias.listar': 1, 'contratistas.listar': 1, 'cuadrillas.listar': 1,
+    'gastos.listar': 1, 'pagos.listar': 1, 'anticipos.listar': 1, 'pagos.resumen': 1,
+    'documentos.listar': 1, 'documentos.matriz': 1, 'actas.listar': 1,
+    'alertas.listar': 1, 'hallazgos.listar': 1, 'planes.listar': 1,
+    'inventario.catalogos': 1, 'inventario.materiales': 1, 'inventario.movimientos': 1, 'inventario.kardex': 1,
+    'inventario.conteos': 1, 'inventario.resumen': 1,
+    'planillas.catalogos': 1, 'trabajadores.listar': 1, 'planillas.listar': 1, 'planillas.detalle': 1, 'planillas.cobertura': 1
+  };
+  var NEUTRAS = {
+    'historial.listar': 1,
+    'informes.generar': 1, 'informes.excel': 1, 'informes.pdf': 1
+  };
+
+  var real = google.script.run;
+  var cache = {};      // clave -> { t, v }
+  var enVuelo = {};    // clave -> [ {s, f, u} ]
+  var generacion = 0;  // se incrementa al limpiar; evita guardar respuestas viejas
+
+  function clonar(x) { return x === undefined ? x : JSON.parse(JSON.stringify(x)); }
+  function esOk(r) {
+    return !!r && typeof r === 'object' && r.ok !== false && r.exito !== false && r.success !== false && !r.error;
+  }
+  function limpiar() { cache = {}; generacion++; }
+  // Para ver en la consola (F12) si una llamada salió de la caché: window.apiCacheDebug = false lo apaga
+  function dbg() { if (window.apiCacheDebug !== false && window.console) console.log.apply(console, ['[cache]'].concat([].slice.call(arguments))); }
+
+  // ---- PRECARGA: al abrir la app (y tras cada escritura) se piden en segundo plano las pantallas ----
+  // Consultas conocidas con su payload exacto + las que la app ya usó antes en este navegador.
+  var PRECARGA_DEFECTO = [
+    ['catalogos.obtener', {}],
+    ['dashboard.indicadores', { filtros: { desde: '', hasta: '', regional: '', sede: '', responsable: '', estado: '', contratista: '' } }],
+    ['obras.listar', {}],
+    ['gastos.listar', { codigo_obra: '', estado_validacion: '', desde: '', hasta: '' }],
+    ['pagos.resumen', {}],
+    ['pagos.listar', {}],
+    ['anticipos.listar', {}]
+  ];
+  var PREC_KEY = 'apiCachePrecarga';
+  var aprendidas = {};
+  try { aprendidas = JSON.parse(window.localStorage.getItem(PREC_KEY) || '{}') || {}; } catch (e0) { aprendidas = {}; }
+
+  var SOLO_BAJO_DEMANDA = /^(inventario|planillas|trabajadores)\./;   // pantallas de módulos: se cargan al abrirlas, no en segundo plano
+  var usuarioEnVuelo = 0;   // consultas que el usuario está esperando: la precarga se pone en pausa mientras haya alguna
+
+  function aprender(accion, payload) {
+    if (SOLO_BAJO_DEMANDA.test(accion)) return;
+    try {
+      var k = clave(accion, payload);
+      if (k.length > 600 || aprendidas[k]) return;
+      if (Object.keys(aprendidas).length >= 40) return;
+      aprendidas[k] = { a: accion, p: payload || {} };
+      window.localStorage.setItem(PREC_KEY, JSON.stringify(aprendidas));
+    } catch (e1) { /* sin almacenamiento: se omite */ }
   }
 
-  if(!ok){
-    error('Falta configurar la dirección de Auditoría',
-          'Abre Auditoria/index.html y pega la URL /exec de la implementación de Apps Script en AUDITORIA_URL.');
-    return;
+  var ROL_REG = 'Administrador de regional';
+  function esRegional() { try { return window.localStorage.getItem('apiRolActual') === ROL_REG; } catch (e) { return false; } }
+  function listaPrecarga() {
+    if (esRegional()) return [['catalogos.obtener', {}], ['obras.listar', {}]];   // la administradora de regional solo usa sus solicitudes
+    var vistos = {}, out = [];
+    var extra = Object.keys(aprendidas).filter(function (k) { return !SOLO_BAJO_DEMANDA.test(aprendidas[k].a); })
+      .slice(0, 6).map(function (k) { return [aprendidas[k].a, aprendidas[k].p]; });
+    PRECARGA_DEFECTO.concat(extra).forEach(function (it) {
+      if (!LECTURAS[it[0]]) return; // nunca precargar algo que no sea lectura
+      var k = clave(it[0], it[1]);
+      if (!vistos[k]) { vistos[k] = 1; out.push(it); }
+    });
+    return out;
   }
 
-  /* portal-guard.js ya validó sesión y acceso a "auditoria". */
-  const URL_TOP = location.pathname + '?top=1';
-  let listo = false;
+  var NOMBRES = {
+    'sistema.estado': 'Preparando el sistema', 'catalogos.obtener': 'Catálogos', 'dashboard.indicadores': 'Indicadores',
+    'obras.listar': 'Obras', 'gastos.listar': 'Gastos y facturas', 'pagos.resumen': 'Resumen de pagos',
+    'pagos.listar': 'Pagos', 'anticipos.listar': 'Anticipos', 'documentos.listar': 'Documentos',
+    'documentos.matriz': 'Matriz de documentos', 'actas.listar': 'Actas', 'alertas.listar': 'Alertas',
+    'hallazgos.listar': 'Hallazgos', 'planes.listar': 'Planes de mejora', 'contratistas.listar': 'Contratistas',
+    'cuadrillas.listar': 'Cuadrillas', 'config.listar': 'Configuración', 'usuarios.listar': 'Usuarios'
+  };
 
-  function mostrarApp(){
-    if(listo) return;
-    listo = true;
-    avisarPortal();
-    $('cover').classList.add('off');
-    setTimeout(() => $('cover').classList.add('hide'), 400);
+  // ---- Pantalla de carga inicial: círculo con porcentaje real ----
+  function crearPantalla() {
+    try {
+      var d = document.createElement('div');
+      d.id = 'cargaInicial';
+      d.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;background:#f5f7fb;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0f2557;transition:opacity .35s ease');
+      d.innerHTML = '<div id="cargaLogo" style="margin-bottom:22px;min-height:0"></div>'
+        + '<div style="position:relative;width:132px;height:132px">'
+        + '<svg width="132" height="132" viewBox="0 0 132 132" style="transform:rotate(-90deg)">'
+        + '<circle cx="66" cy="66" r="56" fill="none" stroke="#dde3ef" stroke-width="10"></circle>'
+        + '<circle id="cargaAro" cx="66" cy="66" r="56" fill="none" stroke="#0f2557" stroke-width="10" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86"></circle></svg>'
+        + '<div id="cargaPct" style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700">0%</div></div>'
+        + '<div style="margin-top:20px;font-size:16px;font-weight:600">Cargando la información…</div>'
+        + '<div id="cargaDetalle" style="margin-top:6px;font-size:13px;color:#5b6b8c;min-height:18px">Preparando el sistema</div>'
+        + '<a id="cargaOmitir" href="#" style="display:none;margin-top:18px;font-size:13px;color:#0f2557">Continuar sin esperar</a>';
+      if (window.APP_LOGO) {
+        var im = document.createElement('img');
+        im.setAttribute('alt', 'Logo');
+        im.setAttribute('style', 'height:84px;width:auto;max-width:70vw;object-fit:contain;display:block');
+        im.setAttribute('src', window.APP_LOGO);
+        d.querySelector('#cargaLogo').appendChild(im);
+      }
+      (document.body || document.documentElement).appendChild(d);
+      return d;
+    } catch (e2) { return null; }
   }
 
-  function ofrecerPantallaCompleta(){
-    if(listo) return;
-    avisarPortal();
-    $('cover').classList.remove('off', 'hide', 'err');
-    $('spin').classList.add('hide');
-    $('t').textContent = 'Abrir en pantalla completa';
-    $('m').textContent = 'Esta aplicación usa tu cuenta de Google y se abre mejor a pantalla completa. Toca el botón para entrar.';
-    $('full').href = URL_TOP; $('full').classList.remove('hide');
+  function iniciarCarga(total) {
+    var el = crearPantalla();
+    if (!el) return null;
+    var aro = el.querySelector('#cargaAro'), pct = el.querySelector('#cargaPct'),
+        det = el.querySelector('#cargaDetalle'), omitir = el.querySelector('#cargaOmitir');
+    var st = { total: total, hechas: 0, activas: 0, mostrado: 0, ultimo: '', fin: false, cerrado: false };
+    function cerrar() {
+      if (st.cerrado) return;
+      st.cerrado = true; clearInterval(st.timer);
+      try { el.style.opacity = '0'; } catch (e3) {}
+      setTimeout(function () { try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e4) {} }, 400);
+    }
+    st.timer = setInterval(function () {
+      var objetivo = st.total ? Math.min(99, ((st.hechas + 0.35 * st.activas) / st.total) * 100) : 100;
+      if (st.fin) objetivo = 100;
+      st.mostrado += (objetivo - st.mostrado) * 0.3;
+      if (Math.abs(objetivo - st.mostrado) < 0.5) st.mostrado = objetivo;
+      pct.textContent = Math.round(st.mostrado) + '%';
+      aro.setAttribute('stroke-dashoffset', String(351.86 * (1 - st.mostrado / 100)));
+      if (st.ultimo) det.textContent = st.ultimo;
+      if (st.fin && st.mostrado >= 99.5) { clearInterval(st.timer); setTimeout(cerrar, 250); }
+    }, 100);
+    setTimeout(function () { if (!st.cerrado) omitir.style.display = 'block'; }, 5000);
+    omitir.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); cerrar(); });
+    setTimeout(cerrar, 20000); // seguridad: nunca queda bloqueada más de 20 s
+    return st;
   }
 
-  if(MODO_TOP){
-    $('frame').remove();
-    $('m').textContent = 'Abriendo a pantalla completa…';
-    location.replace(AUDITORIA_URL);
-    return;
+  var precargaTimer = null, precargando = false;
+  function precargar(demora) { clearTimeout(precargaTimer); precargaTimer = setTimeout(function () { correrPrecarga(false); }, demora || 1500); }
+
+  function correrPrecarga(inicial) {
+    if (precargando) { precargar(3000); return; }
+    var base = listaPrecarga();
+    if (!inicial) base = base.slice(0, 3);   // tras guardar solo se refrescan catálogos, indicadores y obras
+    if (inicial) base.unshift(['sistema.estado', {}]);
+    var vistos = {};
+    var cola = base.filter(function (it) {
+      var k = clave(it[0], it[1]);
+      if (vistos[k]) return false;
+      vistos[k] = 1;
+      var e = cache[k];
+      return !(e && (Date.now() - e.t) < TTL_MS);
+    });
+    if (!cola.length) return;
+    // La pantalla de carga solo espera lo indispensable para mostrar el Dashboard
+    // (sistema.estado, catálogos e indicadores). El resto sigue cargando en segundo plano.
+    var ESENCIALES = 3;
+    var st = inicial ? iniciarCarga(Math.min(cola.length, ESENCIALES)) : null;
+    precargando = true;
+    dbg('PRECARGA: ' + cola.length + ' consulta(s) en segundo plano');
+    var activos = 0;
+    var pausas = 0;
+    function siguiente() {
+      if (usuarioEnVuelo > 0 && !inicial && pausas < 40) { pausas++; setTimeout(siguiente, 1000); return; }   // el usuario va primero
+      if (!cola.length) {
+        if (activos === 0) { precargando = false; if (st) st.fin = true; dbg('PRECARGA terminada'); }
+        return;
+      }
+      var it = cola.shift(), k = clave(it[0], it[1]), e = cache[k];
+      if (e && (Date.now() - e.t) < TTL_MS) { if (st && !st.fin) { st.hechas++; if (st.hechas >= st.total) st.fin = true; } siguiente(); return; }
+      activos++;
+      if (st && !st.fin) { st.activas++; st.ultimo = 'Cargando: ' + (NOMBRES[it[0]] || it[0]); }
+      function listo() {
+        activos--;
+        if (st && !st.fin) { st.activas--; st.hechas++; if (st.hechas >= st.total) { st.fin = true; dbg('Pantalla lista; el resto sigue en segundo plano'); } }
+        siguiente();
+      }
+      ejecutarApi({ s: listo, f: listo }, it[0], it[1], true);
+    }
+    var paralelo = inicial ? 3 : 2;
+    for (var i = 0; i < paralelo; i++) siguiente();
+  }
+  window.apiCacheClear = limpiar;
+
+  function clave(accion, payload) { return accion + '|' + JSON.stringify(payload || {}); }
+
+  function sinRefrescar(p) {
+    if (!p || typeof p !== 'object' || p.refrescar === undefined) return p;
+    var c = {}; for (var k in p) if (k !== 'refrescar') c[k] = p[k];
+    return c;
   }
 
-  const f = $('frame');
-  f.addEventListener('load', () => {
-    if(!f.getAttribute('src') || listo) return;
-    $('m').textContent = 'Iniciando tu sesión…';
-    /* La app no envía aviso propio: en PC se muestra al cargar el marco; en móvil se ofrece pantalla completa. */
-    if(!MOVIL) setTimeout(mostrarApp, 2500);
-  });
+  function llamarServidor(h, accion, payload, alTerminar, alFallar) {
+    var r = real;
+    r = r.withSuccessHandler(alTerminar).withFailureHandler(alFallar);
+    r.api(accion, payload);
+  }
 
-  try { fetch(AUDITORIA_URL, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}); } catch(e){}  /* calienta Apps Script */
-  f.src = AUDITORIA_URL;
-  if(MOVIL) setTimeout(ofrecerPantallaCompleta, 8000);
+  function ejecutarApi(h, accion, payload, esPrecarga) {
+    var s = h.s, f = h.f, u = h.u;
+    var tieneU = h.hasU;
+    var libre = !!esPrecarga;
+    if (!libre) usuarioEnVuelo++;
+    function libera() { if (!libre) { libre = true; usuarioEnVuelo = Math.max(0, usuarioEnVuelo - 1); } }
+    function ok(v) { libera(); if (s) { if (tieneU) s(v, u); else s(v); } }
+    function ko(e) { libera(); if (f) { if (tieneU) f(e, u); else f(e); } else if (window.console) console.error(e); }
 
-  setTimeout(() => {
-    if(listo) return;
-    $('m').textContent = 'Está tardando más de lo normal. Puedes esperar o abrirla en una pestaña nueva.';
-    $('alt').href = URL_TOP; $('alt').classList.remove('hide');
-  }, 20000);
+    var p = payload || {};
+    var forzar = p && p.refrescar === true;
+    var pl = sinRefrescar(p);
+    var k = clave(accion, pl);
+
+    // ---- Escrituras: pasan directo y limpian la caché ----
+    if (!LECTURAS[accion]) {
+      if (!NEUTRAS[accion] && accion !== 'sistema.limpiarCache') { dbg('ESCRITURA, limpia caché:', accion); limpiar(); }
+      llamarServidor(h, accion, payload,
+        function (v) { if (!NEUTRAS[accion]) { limpiar(); precargar(5000); } ok(v); },
+        function (e) { if (!NEUTRAS[accion]) limpiar(); ko(e); });
+      return;
+    }
+
+    // ---- Lecturas ----
+    var ent = cache[k];
+    if (!forzar && ent && (Date.now() - ent.t) < TTL_MS) {
+      dbg('HIT', accion);
+      var copia = clonar(ent.v);
+      setTimeout(function () { ok(copia); }, 0);
+      // Revalidar en segundo plano si el dato ya tiene cierta edad (no repinta)
+      if ((Date.now() - ent.t) > REFRESCO_BG_MS && !enVuelo[k]) {
+        var gBg = generacion;
+        enVuelo[k] = [];
+        llamarServidor({}, accion, pl,
+          function (v) { var ls = enVuelo[k] || []; delete enVuelo[k]; if (esOk(v) && gBg === generacion) cache[k] = { t: Date.now(), v: v }; ls.forEach(function (w) { w.s(clonar(v)); }); },
+          function (e) { var ls2 = enVuelo[k] || []; delete enVuelo[k]; ls2.forEach(function (w) { w.f(e); }); });
+      }
+      return;
+    }
+
+    // Misma petición ya en curso: se une a ella
+    if (enVuelo[k] && !forzar) { enVuelo[k].push({ s: ok, f: ko }); return; }
+
+    dbg('MISS', accion, JSON.stringify(pl || {}));
+    var gen = generacion;
+    var espera = [{ s: ok, f: ko }];
+    enVuelo[k] = espera;
+    llamarServidor(h, accion, pl,
+      function (v) {
+        var ls = enVuelo[k] === espera ? espera : espera;
+        if (enVuelo[k] === espera) delete enVuelo[k];
+        if (esOk(v) && gen === generacion) { cache[k] = { t: Date.now(), v: v }; aprender(accion, pl); }
+        if (accion === 'sistema.estado') { try { var dd = v && (v.data || v.datos || v.resultado || v); window.localStorage.setItem('apiRolActual', (dd && dd.usuario && dd.usuario.rol) || ''); } catch (eR) {} }
+        ls.forEach(function (w) { w.s(clonar(v)); });
+      },
+      function (e) {
+        if (enVuelo[k] === espera) delete enVuelo[k];
+        espera.forEach(function (w) { w.f(e); });
+      });
+  }
+
+  function crearRunner(h) {
+    h = h || {};
+    var base = {
+      withSuccessHandler: function (fn) { return crearRunner({ s: fn, f: h.f, u: h.u, hasU: h.hasU }); },
+      withFailureHandler: function (fn) { return crearRunner({ s: h.s, f: fn, u: h.u, hasU: h.hasU }); },
+      withUserObject: function (o) { return crearRunner({ s: h.s, f: h.f, u: o, hasU: true }); },
+      withLogger: function () { return crearRunner(h); }
+    };
+    return new Proxy(base, {
+      get: function (t, prop) {
+        if (prop in t) return t[prop];
+        if (prop === 'api') return function (accion, payload) { ejecutarApi(h, accion, payload); };
+        // Cualquier otra función del servidor: pasa directo con los mismos manejadores
+        return function () {
+          var r = real;
+          if (h.s) r = r.withSuccessHandler(h.s);
+          if (h.f) r = r.withFailureHandler(h.f);
+          if (h.hasU) r = r.withUserObject(h.u);
+          return r[prop].apply(r, arguments);
+        };
+      }
+    });
+  }
+
+  try {
+    google.script.run = crearRunner({});
+    window.__apiCacheInstalado = true;
+    // Reinicia la carga completa (con la pantalla de porcentaje); se usa al volver a iniciar sesión.
+    window.apiCacheIniciar = function () { limpiar(); clearTimeout(precargaTimer); precargando = false; correrPrecarga(true); };
+    correrPrecarga(true);
+  } catch (e) {
+    if (window.console) console.warn('CacheCliente: no se pudo instalar la caché del navegador.', e);
+  }
 })();
 </script>
+</head>
+<body>
+<div id="loader" class="loader" hidden><div class="spin"></div></div>
+<div id="app" class="app">
+  <aside id="sidebar" class="sidebar">
+    <div class="brand"><span class="brand-mark" id="brandMark">JR</span><span class="brand-txt"><?= org ?></span></div>
+    <script>(function () { var m = document.getElementById('brandMark'); if (m && window.APP_LOGO) { var i = new Image(); i.alt = 'Logo'; i.onload = function () { m.textContent = ''; m.className += ' tiene-logo'; m.appendChild(i); }; i.src = window.APP_LOGO; } })();</script>
+    <nav id="nav">
+      <button class="nav-item" data-view="dashboard">Dashboard</button>
+      <button class="nav-item nav-sol" id="navSol" hidden>Mis solicitudes</button>
+      <button class="nav-item" data-view="obras" data-roles="Administrador|Auditor|Responsable de obras|Consulta gerencial">Obras</button>
+      <button class="nav-item" data-view="gastos" data-roles="Administrador|Auditor|Responsable de obras">Gastos y facturas</button>
+      <button class="nav-item" data-view="pagos" data-roles="Administrador|Auditor|Responsable de obras">Pagos y anticipos</button>
+      <button class="nav-item" data-view="documentos" data-roles="Administrador|Auditor|Responsable de obras">Documentos</button>
+      <button class="nav-item" data-view="auditoria" data-roles="Administrador|Auditor|Responsable de obras">Auditoría</button>
+      <button class="nav-item" data-view="reportes" data-roles="Administrador|Auditor|Consulta gerencial">Reportes</button>
+      <div class="nav-sep">Bodega y personal</div>
+      <!-- Abren la vista #vistaModulos (archivo Modulos.html) dentro del sistema, sin recargar la página. -->
+      <button class="nav-item nav-mod" data-mod="inventario" data-roles-ext="Administrador|Auditor|Responsable de obras|Consulta gerencial">Inventario bodega</button>
+      <button class="nav-item nav-mod" data-mod="planillas" data-roles-ext="Administrador|Auditor|Responsable de obras|Consulta gerencial">Seguridad social</button>
+      <div class="nav-sep">Administración</div>
+      <button class="nav-item" data-view="config" data-roles="Administrador|Auditor">Configuración</button>
+      <button class="nav-item" data-view="usuarios" data-roles="Administrador">Usuarios</button>
+      <button class="nav-item" data-view="historial" data-roles="Administrador|Auditor">Historial</button>
+      <button class="nav-item" data-view="sistema" data-roles="Administrador">Sistema</button>
+    </nav>
+    <script>(function () {
+      // Menú de los módulos Inventario bodega y Seguridad social: abren la vista #vistaModulos
+      // dentro del sistema (sin recargar). No usan data-view para no interferir con el menú principal.
+      var nav = document.getElementById('nav');
+      var botones = document.querySelectorAll('.nav-mod');
+      function vista() { return document.getElementById('vistaModulos'); }
+
+      function abrirModulo(btn) {
+        var vm = vista();
+        if (!vm || !window.ModUI) { alert('Falta el archivo Modulos.html en el proyecto.'); return; }
+        Array.prototype.forEach.call(document.querySelectorAll('#contenido .view'), function (v) { v.classList.remove('activa'); });
+        vm.classList.add('activa');
+        Array.prototype.forEach.call(document.querySelectorAll('#nav .nav-item'), function (b) { b.classList.remove('activo'); });
+        btn.classList.add('activo');
+        window.ModUI.abrir(btn.getAttribute('data-mod'));
+        var sb = document.getElementById('sidebar'); if (sb && window.innerWidth <= 860) sb.classList.remove('abierto');
+        window.scrollTo(0, 0);
+      }
+
+      // Se registra en fase de captura para atender el clic antes que el menú principal.
+      nav.addEventListener('click', function (ev) {
+        var mod = ev.target.closest ? ev.target.closest('.nav-mod') : null;
+        if (mod) { ev.stopPropagation(); ev.preventDefault(); abrirModulo(mod); return; }
+        var otro = ev.target.closest ? ev.target.closest('.nav-item[data-view]') : null;
+        var vm = vista();
+        if (otro && vm && vm.classList.contains('activa')) {
+          // Se vuelve a una vista del sistema: se oculta la de módulos y se deja actuar al menú principal.
+          vm.classList.remove('activa');
+          Array.prototype.forEach.call(botones, function (b) { b.classList.remove('activo'); });
+          var nombre = otro.getAttribute('data-view');
+          setTimeout(function () {
+            if (document.querySelector('#contenido .view.activa')) return;
+            var v = document.getElementById('view-' + nombre) || document.getElementById('vista-' + nombre) ||
+                    document.querySelector('#contenido .view[data-view="' + nombre + '"]') || document.getElementById(nombre);
+            if (v) v.classList.add('activa');
+            otro.classList.add('activo');
+          }, 0);
+        }
+      }, true);
+
+      // ---- Administrador de regional: solo ve "Mis solicitudes" ----
+      var navSol = document.getElementById('navSol');
+      function abrirSolicitudes() {
+        var vs = document.getElementById('vistaSolicitudes');
+        if (!vs || !window.SolUI) return;
+        Array.prototype.forEach.call(document.querySelectorAll('#contenido .view'), function (v) { if (v !== vs) v.classList.remove('activa'); });
+        vs.classList.add('activa');
+        Array.prototype.forEach.call(document.querySelectorAll('#nav .nav-item'), function (b) { b.classList.remove('activo'); });
+        navSol.classList.add('activo');
+        window.SolUI.abrir();
+        var sb = document.getElementById('sidebar'); if (sb && window.innerWidth <= 860) sb.classList.remove('abierto');
+      }
+      navSol.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); abrirSolicitudes(); }, true);
+      function modoRegional() {
+        navSol.hidden = false;
+        var st = document.createElement('style');
+        st.textContent = '#nav .nav-item:not(.nav-sol),#nav .nav-sep{display:none !important}';
+        document.head.appendChild(st);
+        abrirSolicitudes();
+        // Si otra parte del sistema intenta abrir otra pantalla (p. ej. el Dashboard), se vuelve a las solicitudes.
+        var vs = document.getElementById('vistaSolicitudes'), busy = false;
+        new MutationObserver(function () {
+          if (busy) return;
+          var otra = document.querySelector('#contenido .view.activa:not(#vistaSolicitudes)');
+          if (otra || !vs.classList.contains('activa')) { busy = true; otra && otra.classList.remove('activa'); vs.classList.add('activa'); busy = false; }
+        }).observe(document.getElementById('contenido'), { attributes: true, subtree: true, attributeFilter: ['class'] });
+      }
+
+      function aplicarRol(rol) {
+        if (!rol) return;
+        if (rol === 'Administrador de regional') { modoRegional(); return; }
+        Array.prototype.forEach.call(botones, function (a) {
+          var permitidos = (a.getAttribute('data-roles-ext') || '').split('|');
+          a.hidden = permitidos.indexOf(rol) === -1;
+        });
+      }
+      try {
+        google.script.run.withSuccessHandler(function (r) {
+          var d = r && (r.data || r.datos || r.resultado || r);
+          aplicarRol(d && d.usuario && d.usuario.rol);
+        }).withFailureHandler(function () {}).api('sistema.estado', {});
+      } catch (e) {}
+    })();</script>
+    <div class="nav-pie"><button type="button" id="btnSalir" class="btn-salir">Cerrar sesión</button></div>
+    <script>(function () {
+      var b = document.getElementById('btnSalir'); if (!b) return; var t = null;
+
+      function mostrarSesionCerrada() {
+        var app = document.getElementById('app'); if (app) app.style.display = 'none';
+        var o = document.createElement('div'); o.id = 'sesionCerrada';
+        o.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;background:#f5f7fb;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0f2557';
+        if (window.APP_LOGO) {
+          var im = new Image(); im.alt = 'Logo'; im.src = window.APP_LOGO;
+          im.style.cssText = 'height:96px;width:auto;max-width:70vw;object-fit:contain;margin-bottom:22px';
+          o.appendChild(im);
+        }
+        var h = document.createElement('div'); h.style.cssText = 'font-size:22px;font-weight:700'; h.textContent = 'Sesión cerrada';
+        var p = document.createElement('div'); p.style.cssText = 'margin-top:8px;font-size:14px;color:#5b6b8c;max-width:360px'; p.textContent = 'Cerraste la sesión correctamente. Pulsa el botón para volver a entrar.';
+        var bi = document.createElement('button'); bi.type = 'button'; bi.textContent = 'Iniciar sesión';
+        bi.style.cssText = 'margin-top:24px;padding:12px 32px;border:0;border-radius:10px;background:#0f2557;color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer';
+        bi.onclick = function () {
+          if (o.parentNode) o.parentNode.removeChild(o);
+          if (app) app.style.display = '';
+          if (window.apiCacheIniciar) window.apiCacheIniciar();   // vuelve a mostrar el círculo de carga con porcentaje
+          var d = document.querySelector('.nav-item[data-view="dashboard"]'); if (d) d.click();
+        };
+        o.appendChild(h); o.appendChild(p); o.appendChild(bi);
+        document.body.appendChild(o);
+        try { bi.focus(); } catch (e3) {}
+      }
+
+      b.addEventListener('click', function () {
+        if (!b.hasAttribute('data-listo')) {
+          b.setAttribute('data-listo', '1'); b.textContent = '¿Seguro? Pulsa de nuevo para salir';
+          t = setTimeout(function () { b.removeAttribute('data-listo'); b.textContent = 'Cerrar sesión'; }, 4000);
+          return;
+        }
+        clearTimeout(t);
+        b.removeAttribute('data-listo'); b.textContent = 'Cerrar sesión';
+        try { if (window.apiCacheClear) window.apiCacheClear(); } catch (e1) {}
+        try { window.localStorage.removeItem('apiCachePrecarga'); } catch (e2) {}
+        mostrarSesionCerrada();
+      });
+    })();</script>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button id="btnMenu" class="icon-btn" aria-label="Mostrar u ocultar menú">☰</button>
+      <div class="top-title"><?= appNombre ?></div>
+      <div class="top-user"><span id="tbUsuario">—</span><span id="tbFecha"></span></div>
+    </header>
+    <main id="contenido" class="contenido">
+      <?!= include('Tablas') ?>
+      <?!= include('Dashboard') ?>
+      <?!= include('Obras') ?>
+      <?!= include('Gastos') ?>
+      <?!= include('Pagos') ?>
+      <?!= include('Documentos') ?>
+      <?!= include('Auditoria') ?>
+      <?!= include('Reportes') ?>
+      <?!= include('Sistema') ?>
+      <?!= include('Modulos') ?>
+      <?!= include('Solicitudes') ?>
+    </main>
+  </div>
+</div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="modal" class="modal" hidden><div class="modal-box" role="dialog" aria-modal="true">
+  <h3 id="modalTitulo"></h3><div id="modalCuerpo"></div><div id="modalAcciones" class="modal-acc"></div>
+</div></div>
+<?!= include('JS') ?>
 </body>
 </html>
