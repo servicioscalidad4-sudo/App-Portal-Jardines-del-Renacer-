@@ -63,6 +63,19 @@ const AUDITORIA_URL = 'https://script.google.com/a/macros/jardinesdelrenacer.co/
 
   function avisarPortal(){ try { if(window.parent !== window) window.parent.postMessage({ type: 'jr-listo', app: 'auditoria' }, '*'); } catch(e){} }
 
+  /* Puente portal -> app: Apps Script anida otro iframe dentro del marco,
+     así que los mensajes del portal se reenvían a todos los niveles. */
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if(!d || d.app !== 'auditoria' || (d.type !== 'jr-goto' && d.type !== 'jr-menu')) return;
+    if(window.parent === window || e.source !== window.parent) return;
+    const fr = $('frame');
+    const w = fr && fr.contentWindow;
+    if(!w) return;
+    try { w.postMessage(d, '*'); } catch(_){}
+    try { for(let i = 0; i < w.length; i++) w[i].postMessage(d, '*'); } catch(_){}
+  });
+
   function error(titulo, texto, reintentar){
     avisarPortal();
     $('cover').classList.remove('off', 'hide');
