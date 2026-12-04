@@ -501,7 +501,9 @@ function appError(x){
 /* Una app puede avisar que ya está lista (o mostró su propio mensaje) con {type:'jr-listo'} */
 window.addEventListener('message',e=>{
   const d=e.data;if(!d||d.type!=='jr-listo')return;
-  const x=Object.values(FR).find(o=>o.frame.contentWindow===e.source);if(x)appListo(x);
+  /* El aviso puede venir de un marco interno (Apps Script anida varios iframes): se sube por los padres */
+  const x=Object.values(FR).find(o=>{let w=e.source;for(let i=0;i<8&&w;i++){if(w===o.frame.contentWindow)return true;if(w===w.parent)break;w=w.parent}return false});
+  if(x)appListo(x);
 });
 function showApp(app){
   const host=$('#appsHost');host.classList.add('on');
