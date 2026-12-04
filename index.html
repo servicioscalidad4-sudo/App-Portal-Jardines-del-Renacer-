@@ -344,14 +344,16 @@ function show(){
   const u=ses.user;$('#h-name').textContent=u.nombre;$('#h-user').textContent=u.usuario;$('#h-rol').textContent=u.rol==='admin'?'Administrador':'Usuario';
   const adm=u.rol==='admin';notifInit(adm);
   $('#nav').innerHTML=`<h6>Mi espacio</h6><a data-v="home">🏢 Oficina</a><a data-v="chat">💬 Chat <span class="nb hide" id="nb-chat"></span></a><h6>Mis aplicaciones</h6>`+
-    (myApps().map(a=>a.id==='cafeteria'?cafGroup(a):a.id==='calidad'?calGroup(a):`<a data-v="${a.id}">${a.icono} ${esc(a.nombre)}</a>`).join('')||'<a style="color:var(--mut);cursor:default">Sin aplicaciones asignadas</a>')+
+    (myApps().map(a=>a.id==='cafeteria'?cafGroup(a):a.id==='calidad'?calGroup(a):a.id==='auditoria'?audGroup(a):`<a data-v="${a.id}">${a.icono} ${esc(a.nombre)}</a>`).join('')||'<a style="color:var(--mut);cursor:default">Sin aplicaciones asignadas</a>')+
     (adm?`<h6>Administración</h6><a data-v="users">👥 Usuarios y accesos</a>`:'')+`<h6>Cuenta</h6><a data-v="perfil">🔑 Mi cuenta</a><a id="nav-inst" onclick="jrInstall()">📲 Instalar aplicación</a><a id="nav-noti" onclick="jrEnable()">🔔 Activar avisos</a><a onclick="polOpen(event)">📄 Política de datos</a><a class="logout" onclick="logout()">⏻ Cerrar sesión</a>`;
   $('#nav').onclick=e=>{
     const c=e.target.closest('a[data-cs]');if(c){goCal(c.dataset.cs);return}
+    const au=e.target.closest('a[data-as]');if(au){goAud(au.dataset.as);return}
     const s=e.target.closest('a[data-s]');if(s){goCaf(s.dataset.s);return}
     const v=e.target.closest('a')?.dataset.v;if(!v)return;
     if(v==='cafeteria'&&cur==='cafeteria'){cafOpen=!cafOpen;syncCaf();return}
     if(v==='calidad'&&cur==='calidad'){calOpen=!calOpen;syncCal();return}
+    if(v==='auditoria'&&cur==='auditoria'){audOpen=!audOpen;syncAud();return}
     go(v)};
   (window.jrRoute?jrRoute:go)(location.hash.slice(1)||'home');
   precargar();
@@ -443,12 +445,80 @@ window.addEventListener('message',e=>{
   syncCal();
 });
 
+/* ============ Submenú desplegable: Auditoría de Obras (mismo patrón que Calidad) ============
+   La app vive varios marcos adentro (GitHub -> Apps Script -> marco de Google), así que sus mensajes
+   se reconocen subiendo por los marcos padres hasta encontrar el marco de la app. */
+const AUD_MENU=[
+ {t:'Operación'},
+ {s:'dashboard',n:'Dashboard',i:I('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>')},
+ {s:'solicitudes',n:'Mis solicitudes',i:I('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/>')},
+ {s:'obras',n:'Obras',i:I('<path d="M2 20h20"/><path d="M5 20V8l7-5 7 5v12"/><rect x="9" y="12" width="6" height="8"/>')},
+ {s:'gastos',n:'Gastos y facturas',i:I('<path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/>')},
+ {s:'pagos',n:'Pagos y anticipos',i:I('<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>')},
+ {s:'documentos',n:'Documentos',i:I('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>')},
+ {s:'auditoria',n:'Auditoría',i:I('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>')},
+ {s:'reportes',n:'Reportes',i:I('<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>')},
+ {t:'Bodega y personal'},
+ {s:'inventario',n:'Inventario bodega',i:I('<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/>')},
+ {s:'planillas',n:'Seguridad social',i:I('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>')},
+ {t:'Administración'},
+ {s:'config',n:'Configuración',i:I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>')},
+ {s:'usuarios',n:'Usuarios',i:I('<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>')},
+ {s:'historial',n:'Historial',i:I('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>')},
+ {s:'sistema',n:'Sistema',i:I('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>')}
+];
+/* Qué ve cada rol del portal mientras la app no ha informado sus permisos reales (luego manda la app). */
+const AUD_ROLES={
+ ADMINISTRADOR:['dashboard','obras','gastos','pagos','documentos','auditoria','reportes','inventario','planillas','config','usuarios','historial','sistema'],
+ AUDITOR:['dashboard','obras','gastos','pagos','documentos','auditoria','reportes','inventario','planillas','config','historial'],
+ OBRAS:['dashboard','obras','gastos','pagos','documentos','auditoria','inventario','planillas'],
+ GERENCIA:['dashboard','obras','reportes','inventario','planillas'],
+ REGIONAL:['solicitudes']
+};
+let audOpen=false,audSec='dashboard',audPend=null,audItems=null;
+const audRol=()=>ses.user.rol==='admin'?'ADMINISTRADOR':String((ses.user.accesos||{}).auditoria||'').toUpperCase();
+function audGroup(a){
+  return `<div class="grp" id="g-aud"><a class="has-sub" data-v="${a.id}">${a.icono} <span>${esc(a.nombre)}</span><svg class="chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></a><div class="sm">`+
+    AUD_MENU.map(m=>m.t?`<h6>${m.t}</h6>`:`<a data-as="${m.s}">${m.i}<span>${m.n}</span></a>`).join('')+`</div></div>`;
+}
+function syncAud(){
+  const g=$('#g-aud');if(!g)return;
+  g.classList.toggle('open',audOpen);
+  const ver=audItems||AUD_ROLES[audRol()]||AUD_ROLES.ADMINISTRADOR;
+  /* Muestra solo lo permitido y oculta los títulos de grupo que queden vacíos */
+  let tit=null,hay=false;
+  g.querySelectorAll('.sm > *').forEach(el=>{
+    if(el.tagName==='H6'){if(tit)tit.style.display=hay?'':'none';tit=el;hay=false;return}
+    const ok=ver.includes(el.dataset.as);el.style.display=ok?'':'none';if(ok)hay=true;
+    el.classList.toggle('on',cur==='auditoria'&&el.dataset.as===audSec);
+  });
+  if(tit)tit.style.display=hay?'':'none';
+}
+const audFrame=()=>FR.auditoria&&FR.auditoria.frame;
+function audEsDe(src){const f=audFrame();if(!f||!src)return false;let w=src;for(let i=0;i<8&&w;i++){if(w===f.contentWindow)return true;if(w===w.parent)break;w=w.parent}return false}
+function audSend(sec){const f=audFrame();f&&f.contentWindow&&f.contentWindow.postMessage({type:'jr-goto',app:'auditoria',section:sec},'*')}
+function goAud(sec){
+  audSec=sec;
+  if(cur!=='auditoria'){audPend=sec;go('auditoria');return}
+  syncAud();audSend(sec);
+}
+window.addEventListener('message',e=>{
+  const d=e.data;
+  if(!d||d.app!=='auditoria'||!audEsDe(e.source))return;
+  if(d.type==='jr-nav'){
+    if(Array.isArray(d.items)&&d.items.length)audItems=d.items;
+    if(audPend&&audPend!==d.section){const p=audPend;audPend=null;audSec=p;audSend(p)}
+    else{audPend=null;if(d.section)audSec=d.section}
+    syncAud();
+  }else if(d.type==='jr-listo'&&audPend){const p=audPend;audPend=null;audSend(p)}
+});
+
 function go(v){
   if(v==='users'&&ses.user.rol!=='admin')v='home';
   if(APPS.some(a=>a.id===v)&&!(ses.user.accesos&&ses.user.accesos[v]))v='home';
   if(v==='cafeteria'&&cur!=='cafeteria'&&!cafPend&&!(FR.cafeteria&&FR.cafeteria.ready))cafSec='dashboard';
   cur=v;CH.on=(v==='chat');location.hash=v;document.querySelectorAll('#nav a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
-  cafOpen=(v==='cafeteria');syncCaf();calOpen=(v==='calidad');syncCal();
+  cafOpen=(v==='cafeteria');syncCaf();calOpen=(v==='calidad');syncCal();audOpen=(v==='auditoria');syncAud();
   const m=$('#main'),app=APPS.find(a=>a.id===v);
   if(app){m.classList.add('hide');showApp(app);return}
   hideApps();m.classList.remove('hide');m.style.padding='';m.style.overflow='';({home,users,perfil,chat:chatView}[v]||home)();
@@ -512,6 +582,7 @@ function showApp(app){
   /* Cafetería ya cargada: si se pidió una sección concreta, se envía directo */
   if(app.id==='cafeteria'&&x.ready&&cafPend){const p=cafPend;cafPend=null;cafSec=p;cafSend(p);syncCaf()}
   if(app.id==='calidad'&&x.ready&&calPend){const p=calPend;calPend=null;calSend(p);syncCal()}
+  if(app.id==='auditoria'&&x.ready&&audPend){const p=audPend;audPend=null;audSend(p);syncAud()}
   precargar();
 }
 function hideApps(){
