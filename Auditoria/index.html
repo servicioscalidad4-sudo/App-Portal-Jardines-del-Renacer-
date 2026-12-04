@@ -5,6 +5,41 @@
   <meta charset="utf-8">
   <meta name="google" content="notranslate">
   <title><?= appNombre ?></title>
+  <script>
+  /* ===== Detección "dentro del Portal Jardines del Renacer" =====
+     Apps Script SIEMPRE muestra la app dentro de iframes propios de Google, así que no basta con
+     comparar window.parent. Se considera "en portal" si:
+       1) la URL trae ?portal=1 (lo lee Code.gs), o
+       2) algún marco contenedor NO es de Google (p. ej. github.io o el dominio del portal), o
+       3) (Firefox, sin ancestorOrigins) hay 3 o más niveles de marcos por encima. */
+  (function () {
+    var enPortal = '<?= enPortal ?>' === '1';
+    try {
+      var ao = location.ancestorOrigins;
+      if (!enPortal && ao && ao.length) {
+        for (var i = 0; i < ao.length; i++) {
+          var host = String(ao[i]).replace(/^https?:\/\//i, '').replace(/[:\/].*$/, '').toLowerCase();
+          if (host && !/(^|\.)google\.com$/.test(host) && !/(^|\.)googleusercontent\.com$/.test(host)) { enPortal = true; break; }
+        }
+      } else if (!enPortal) {
+        var n = 0, w = window;
+        while (w !== w.parent && n < 10) { w = w.parent; n++; }
+        enPortal = n >= 3;
+      }
+    } catch (e) {}
+    window.EN_PORTAL = enPortal;
+    if (enPortal) document.documentElement.className += ' en-portal';
+
+    /* Avisa al portal que la app ya terminó de abrir (quita su pantalla de carga). Se envía una sola vez. */
+    var avisado = false;
+    window.avisarPortalListo = function () {
+      if (avisado) return; avisado = true;
+      try { window.top.postMessage({ type: 'jr-listo', app: 'auditoria' }, '*'); } catch (e) {}
+    };
+    // Respaldo: si por cualquier motivo no se avisa antes, se avisa a los 15 s de cargar la página.
+    window.addEventListener('load', function () { setTimeout(window.avisarPortalListo, 15000); });
+  })();
+  </script>
   <?!= include('CSS') ?>
   <style id="ajusteVisual">
     /* Ajuste visual: se carga DESPUÉS del CSS base. Centra y adapta a PC, tablet y celular. */
@@ -23,7 +58,6 @@
     .brand-mark.tiene-logo { background: #fff; padding: 3px; box-sizing: border-box; width: 46px; height: 46px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
     .brand-mark.tiene-logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 
-
     /* ===== Estilo del Portal Jardines del Renacer (mismos colores y menú) ===== */
     :root { --azul:#3b3fa0; --azul2:#2f3380; --fondo:#e9edf5; --panel:#f4f6fb; --linea:#dde2ee; --texto:#1c2340; --suave:#6b7392; --ok:#1f9d6b; --critico:#c0392b; --r:8px; }
     html, body { background: var(--fondo); font-family: system-ui, "Segoe UI", Roboto, sans-serif; color: var(--texto); }
@@ -35,32 +69,34 @@
     .nav-item:hover { background:var(--fondo) !important; color:var(--texto) !important; }
     .nav-item.activo { background:rgba(59,63,160,.16) !important; color:var(--azul) !important; font-weight:700; }
     .nav-sep { color:var(--suave) !important; text-transform:uppercase; font-size:11px !important; letter-spacing:.06em; font-weight:700; }
-    .nav-pie { border-top:1px solid var(--linea) !important; background:#fff !important; }
-    .btn-salir { background:#c0392b !important; border-color:#c0392b !important; color:#fff !important; font-weight:700; }
-    .btn-salir[data-listo] { background:#962d22 !important; border-color:#962d22 !important; }
     .topbar { background:#fff; border-bottom:1px solid var(--linea); }
+    .top-title { color:var(--azul); }
     .btn { background:var(--azul); border-color:var(--azul); border-radius:8px; font-weight:600; }
     .btn:hover { background:#4a00ff; border-color:#4a00ff; }
     .btn.sec, .btn.sec:hover { background:transparent; color:var(--texto); border:1px solid var(--linea); }
     .btn.sec:hover { background:var(--fondo); }
-    /* Dentro del portal: el portal ya muestra logo, título y usuario */
-    html.en-portal .brand { display:none; }
-    html.en-portal .top-title { visibility:hidden; }
-    html.en-portal .sidebar { height:100vh; }
+    .kpi { background:#fff; }
+    .card { background:#fff; }
 
     /* Enlaces a los módulos complementarios (Inventario de bodega y Seguridad social) */
     .nav-mod[hidden] { display: none !important; }
 
     /* Botón Cerrar sesión (al final del menú) */
-    .nav-pie { padding: 10px 12px 14px; border-top: 1px solid rgba(255,255,255,.14); }
-    .btn-salir { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 12px; background: transparent; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; color: #fff; font: inherit; cursor: pointer; box-sizing: border-box; }
-    .btn-salir:hover { background: rgba(255,255,255,.1); }
-    .btn-salir[data-listo] { background: #b3261e; border-color: #b3261e; }
+    .nav-pie { padding: 10px 12px 14px; border-top: 1px solid var(--linea) !important; background:#fff !important; }
+    .btn-salir { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 12px; background:#c0392b !important; border: 1px solid #c0392b !important; border-radius: 8px; color: #fff !important; font: inherit; font-weight: 700; cursor: pointer; box-sizing: border-box; }
+    .btn-salir:hover { background:#a5301f !important; }
+    .btn-salir[data-listo] { background:#962d22 !important; border-color:#962d22 !important; }
     @media (min-width: 1101px) {
       .sidebar { display: flex; flex-direction: column; overflow-y: auto; }
       .sidebar nav { flex: 0 0 auto; }
-      .nav-pie { margin-top: auto; position: sticky; bottom: 0; background: inherit; }
+      .nav-pie { margin-top: auto; position: sticky; bottom: 0; }
     }
+
+    /* ===== Dentro del portal: el portal ya muestra logo, título, usuario y su propio "Cerrar sesión" ===== */
+    html.en-portal .brand { display:none !important; }
+    html.en-portal .top-title { visibility:hidden !important; }
+    html.en-portal .nav-pie { display:none !important; }
+    html.en-portal .sidebar { height:100vh; padding-top:8px; }
 
     /* Tablet */
     @media (max-width: 1024px) {
@@ -76,7 +112,6 @@
       .modal-acc { flex-wrap: wrap; }
     }
   </style>
-  <script>try { if (window.parent !== window) document.documentElement.className += ' en-portal'; } catch (e) { document.documentElement.className += ' en-portal'; }</script>
   <script>window.APP_LOGO = '<?= logo ?>';</script>
   <script>
 /**
@@ -92,7 +127,7 @@
 (function () {
   'use strict';
   if (window.__apiCacheInstalado) return;
-  if (!window.google || !google.script || !google.script.run) return;
+  if (!window.google || !google.script || !google.script.run) { if (window.avisarPortalListo) window.avisarPortalListo(); return; }
 
   var TTL_MS = 6 * 60 * 60 * 1000;
   var REFRESCO_BG_MS = 60 * 1000;
@@ -126,7 +161,6 @@
   function dbg() { if (window.apiCacheDebug !== false && window.console) console.log.apply(console, ['[cache]'].concat([].slice.call(arguments))); }
 
   // ---- PRECARGA: al abrir la app (y tras cada escritura) se piden en segundo plano las pantallas ----
-  // Consultas conocidas con su payload exacto + las que la app ya usó antes en este navegador.
   var PRECARGA_DEFECTO = [
     ['catalogos.obtener', {}],
     ['dashboard.indicadores', { filtros: { desde: '', hasta: '', regional: '', sede: '', responsable: '', estado: '', contratista: '' } }],
@@ -140,7 +174,7 @@
   var aprendidas = {};
   try { aprendidas = JSON.parse(window.localStorage.getItem(PREC_KEY) || '{}') || {}; } catch (e0) { aprendidas = {}; }
 
-  var SOLO_BAJO_DEMANDA = /^(inventario|planillas|trabajadores)\./;   // pantallas de módulos: se cargan al abrirlas, no en segundo plano
+  var SOLO_BAJO_DEMANDA = /^(inventario|planillas|trabajadores)\./;   // pantallas de módulos: se cargan al abrirlas
   var usuarioEnVuelo = 0;   // consultas que el usuario está esperando: la precarga se pone en pausa mientras haya alguna
 
   function aprender(accion, payload) {
@@ -157,7 +191,7 @@
   var ROL_REG = 'Administrador de regional';
   function esRegional() { try { return window.localStorage.getItem('apiRolActual') === ROL_REG; } catch (e) { return false; } }
   function listaPrecarga() {
-    if (esRegional()) return [['catalogos.obtener', {}], ['obras.listar', {}]];   // la administradora de regional solo usa sus solicitudes
+    if (esRegional()) return [['catalogos.obtener', {}], ['obras.listar', {}]];
     var vistos = {}, out = [];
     var extra = Object.keys(aprendidas).filter(function (k) { return !SOLO_BAJO_DEMANDA.test(aprendidas[k].a); })
       .slice(0, 6).map(function (k) { return [aprendidas[k].a, aprendidas[k].p]; });
@@ -183,16 +217,16 @@
     try {
       var d = document.createElement('div');
       d.id = 'cargaInicial';
-      d.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;background:#f5f7fb;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0f2557;transition:opacity .35s ease');
+      d.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;background:#e9edf5;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1c2340;transition:opacity .35s ease');
       d.innerHTML = '<div id="cargaLogo" style="margin-bottom:22px;min-height:0"></div>'
         + '<div style="position:relative;width:132px;height:132px">'
         + '<svg width="132" height="132" viewBox="0 0 132 132" style="transform:rotate(-90deg)">'
-        + '<circle cx="66" cy="66" r="56" fill="none" stroke="#dde3ef" stroke-width="10"></circle>'
-        + '<circle id="cargaAro" cx="66" cy="66" r="56" fill="none" stroke="#0f2557" stroke-width="10" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86"></circle></svg>'
+        + '<circle cx="66" cy="66" r="56" fill="none" stroke="#dde2ee" stroke-width="10"></circle>'
+        + '<circle id="cargaAro" cx="66" cy="66" r="56" fill="none" stroke="#4a00ff" stroke-width="10" stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86"></circle></svg>'
         + '<div id="cargaPct" style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700">0%</div></div>'
         + '<div style="margin-top:20px;font-size:16px;font-weight:600">Cargando la información…</div>'
-        + '<div id="cargaDetalle" style="margin-top:6px;font-size:13px;color:#5b6b8c;min-height:18px">Preparando el sistema</div>'
-        + '<a id="cargaOmitir" href="#" style="display:none;margin-top:18px;font-size:13px;color:#0f2557">Continuar sin esperar</a>';
+        + '<div id="cargaDetalle" style="margin-top:6px;font-size:13px;color:#6b7392;min-height:18px">Preparando el sistema</div>'
+        + '<a id="cargaOmitir" href="#" style="display:none;margin-top:18px;font-size:13px;color:#4a00ff">Continuar sin esperar</a>';
       if (window.APP_LOGO) {
         var im = document.createElement('img');
         im.setAttribute('alt', 'Logo');
@@ -207,13 +241,14 @@
 
   function iniciarCarga(total) {
     var el = crearPantalla();
-    if (!el) return null;
+    if (!el) { if (window.avisarPortalListo) window.avisarPortalListo(); return null; }
     var aro = el.querySelector('#cargaAro'), pct = el.querySelector('#cargaPct'),
         det = el.querySelector('#cargaDetalle'), omitir = el.querySelector('#cargaOmitir');
     var st = { total: total, hechas: 0, activas: 0, mostrado: 0, ultimo: '', fin: false, cerrado: false };
     function cerrar() {
       if (st.cerrado) return;
       st.cerrado = true; clearInterval(st.timer);
+      if (window.avisarPortalListo) window.avisarPortalListo();   // el portal quita su propia pantalla de carga
       try { el.style.opacity = '0'; } catch (e3) {}
       setTimeout(function () { try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e4) {} }, 400);
     }
@@ -249,9 +284,8 @@
       var e = cache[k];
       return !(e && (Date.now() - e.t) < TTL_MS);
     });
-    if (!cola.length) return;
+    if (!cola.length) { if (inicial && window.avisarPortalListo) window.avisarPortalListo(); return; }
     // La pantalla de carga solo espera lo indispensable para mostrar el Dashboard
-    // (sistema.estado, catálogos e indicadores). El resto sigue cargando en segundo plano.
     var ESENCIALES = 3;
     var st = inicial ? iniciarCarga(Math.min(cola.length, ESENCIALES)) : null;
     precargando = true;
@@ -343,11 +377,10 @@
     enVuelo[k] = espera;
     llamarServidor(h, accion, pl,
       function (v) {
-        var ls = enVuelo[k] === espera ? espera : espera;
         if (enVuelo[k] === espera) delete enVuelo[k];
         if (esOk(v) && gen === generacion) { cache[k] = { t: Date.now(), v: v }; aprender(accion, pl); }
         if (accion === 'sistema.estado') { try { var dd = v && (v.data || v.datos || v.resultado || v); window.localStorage.setItem('apiRolActual', (dd && dd.usuario && dd.usuario.rol) || ''); } catch (eR) {} }
-        ls.forEach(function (w) { w.s(clonar(v)); });
+        espera.forEach(function (w) { w.s(clonar(v)); });
       },
       function (e) {
         if (enVuelo[k] === espera) delete enVuelo[k];
@@ -387,6 +420,7 @@
     correrPrecarga(true);
   } catch (e) {
     if (window.console) console.warn('CacheCliente: no se pudo instalar la caché del navegador.', e);
+    if (window.avisarPortalListo) window.avisarPortalListo();
   }
 })();
 </script>
@@ -477,6 +511,7 @@
         abrirSolicitudes();
         // Si otra parte del sistema intenta abrir otra pantalla (p. ej. el Dashboard), se vuelve a las solicitudes.
         var vs = document.getElementById('vistaSolicitudes'), busy = false;
+        if (!vs) return;
         new MutationObserver(function () {
           if (busy) return;
           var otra = document.querySelector('#contenido .view.activa:not(#vistaSolicitudes)');
@@ -506,16 +541,16 @@
       function mostrarSesionCerrada() {
         var app = document.getElementById('app'); if (app) app.style.display = 'none';
         var o = document.createElement('div'); o.id = 'sesionCerrada';
-        o.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;background:#f5f7fb;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0f2557';
+        o.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;background:#e9edf5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1c2340';
         if (window.APP_LOGO) {
           var im = new Image(); im.alt = 'Logo'; im.src = window.APP_LOGO;
           im.style.cssText = 'height:96px;width:auto;max-width:70vw;object-fit:contain;margin-bottom:22px';
           o.appendChild(im);
         }
         var h = document.createElement('div'); h.style.cssText = 'font-size:22px;font-weight:700'; h.textContent = 'Sesión cerrada';
-        var p = document.createElement('div'); p.style.cssText = 'margin-top:8px;font-size:14px;color:#5b6b8c;max-width:360px'; p.textContent = 'Cerraste la sesión correctamente. Pulsa el botón para volver a entrar.';
+        var p = document.createElement('div'); p.style.cssText = 'margin-top:8px;font-size:14px;color:#6b7392;max-width:360px'; p.textContent = 'Cerraste la sesión correctamente. Pulsa el botón para volver a entrar.';
         var bi = document.createElement('button'); bi.type = 'button'; bi.textContent = 'Iniciar sesión';
-        bi.style.cssText = 'margin-top:24px;padding:12px 32px;border:0;border-radius:10px;background:#0f2557;color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer';
+        bi.style.cssText = 'margin-top:24px;padding:12px 32px;border:0;border-radius:10px;background:#4a00ff;color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer';
         bi.onclick = function () {
           if (o.parentNode) o.parentNode.removeChild(o);
           if (app) app.style.display = '';
