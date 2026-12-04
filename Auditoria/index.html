@@ -67,13 +67,17 @@ const AUDITORIA_URL = 'https://script.google.com/a/macros/jardinesdelrenacer.co/
      así que los mensajes del portal se reenvían a todos los niveles. */
   window.addEventListener('message', e => {
     const d = e.data;
-    if(!d || d.app !== 'auditoria' || (d.type !== 'jr-goto' && d.type !== 'jr-menu')) return;
+    if(!d || d.app !== 'auditoria' || (d.type !== 'jr-goto' && d.type !== 'jr-menu' && d.type !== 'jr-hola')) return;
     if(window.parent === window || e.source !== window.parent) return;
     const fr = $('frame');
     const w = fr && fr.contentWindow;
     if(!w) return;
-    try { w.postMessage(d, '*'); } catch(_){}
-    try { for(let i = 0; i < w.length; i++) w[i].postMessage(d, '*'); } catch(_){}
+    /* Se envía a todos los marcos internos (hasta 4 niveles): la app real vive en el más profundo. */
+    (function enviar(win, nivel){
+      try { win.postMessage(d, '*'); } catch(_){}
+      if(nivel >= 4) return;
+      try { for(let i = 0; i < win.length; i++) enviar(win[i], nivel + 1); } catch(_){}
+    })(w, 0);
   });
 
   function error(titulo, texto, reintentar){
